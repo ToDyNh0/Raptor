@@ -156,7 +156,7 @@ async def validate_host(ip: str, port: int, brand_hint: str = "—") -> dict:
     # anything else (500, 503, 451…) → down
     status = desc_code if desc_code in ("200", "401", "404", "400") else "down"
 
-    log(W, status,
+    log(W, status.upper(),
         f"{ip}:{port}  DESCRIBE={desc_code}  "
         f"path={desc_path!r}"
         f"{'  media=' + media_type if media_type else ''}"

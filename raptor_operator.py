@@ -181,7 +181,11 @@ def _run_ffmpeg(ffmpeg: str, url: str, out: Path) -> tuple[str | None, str]:
         )
         if r.returncode == 0 and out.exists() and out.stat().st_size > 0:
             return str(out), ""
-        stderr = (r.stderr or b"").decode("utf-8", errors="replace")[-500:]
+        raw_err = (r.stderr or b"").decode("utf-8", errors="replace")
+        _ERR_KW = ("Error", "error", "Invalid", "No such", "returned", "failed",
+                   "Unable", "Connection refused", "timeout", "Timeout")
+        err_lines = [l.strip() for l in raw_err.split("\n") if any(kw in l for kw in _ERR_KW)]
+        stderr = err_lines[-1][:200] if err_lines else raw_err[-200:]
         return None, stderr
     except subprocess.TimeoutExpired:
         return None, "subprocess timeout"
@@ -301,12 +305,12 @@ async def _autotune_loop(operator: "Operator") -> None:
 
         if rate < prev_rate * 0.85:
             reason = f"rate dropped {prev_rate:.0f}→{rate:.0f} IP/s"
-        elif cpu < 70 and to < 20 and rate >= prev_rate * 0.95:
+        elif cpu < 70 and rate >= prev_rate * 0.95:
             new_conc = min(int(conc * 1.08), max_conc)
             reason   = f"rate stable {rate:.0f} IP/s + CPU {cpu:.0f}%"
-        elif cpu > 85 or to > 50:
+        elif cpu > 85:
             new_conc = max(int(conc * 0.90), min_conc)
-            reason   = f"CPU {cpu:.0f}% / to {to:.0f}%"
+            reason   = f"CPU {cpu:.0f}% high"
 
         log("TUNE", "TUNE" if new_conc != conc else "INFO",
             f"conc={conc}"
