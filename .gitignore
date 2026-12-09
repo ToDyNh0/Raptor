@@ -1,0 +1,35 @@
+# Runtime data — never commit scan results or credentials
+data/scout/hits.jsonl
+data/scout/state.json
+data/validate/results.jsonl
+data/pathfuzz/results.jsonl
+data/passfuzz/results.jsonl
+data/index/conquered.json
+data/index/frames/
+data/raptor.log
+data/autotune.json
+
+# GeoIP databases (download separately from MaxMind)
+data/*.mmdb
+
+# Credentials and secrets
+.env
+creds.txt
+
+# Python cache
+__pycache__/
+workers/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp

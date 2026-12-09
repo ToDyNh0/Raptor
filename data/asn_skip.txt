@@ -1,0 +1,112 @@
+# ASN organization name patterns to skip during scanning.
+# Matching is case-insensitive substring — one pattern per line.
+# Lines starting with # are comments.
+#
+# Criterion: skip only clear datacenter / cloud / transit / CDN blocks.
+# Conservative: residential ISPs (even large ones) are NOT listed here.
+# When in doubt, do NOT add — better to scan a cold range than miss a hot one.
+
+# ── Cloud providers ──────────────────────────────────────────────────────────
+amazon
+amazon.com
+amazon technologies
+amazon data services
+aws
+google llc
+google cloud
+google fiber
+microsoft corporation
+microsoft azure
+microsoft-corp
+alibaba cloud
+alicloud
+oracle cloud
+oracle corporation
+ibm cloud
+ibm-cloud
+digitalocean
+linode
+akamai technologies
+vultr holdings
+choopa
+hetzner online
+hetzner-rz
+leaseweb
+scaleway
+ovhcloud
+ovh sas
+sys-hosting (ovh)
+hostinger
+gcore labs
+g-core
+serverius
+liquidweb
+dreamhost
+pair networks
+ionos
+1&1 ionos
+strato ag
+
+# ── CDN / DDoS mitigation ─────────────────────────────────────────────────────
+cloudflare
+fastly
+akamai
+imperva
+incapsula
+sucuri
+stackpath
+belugacdn
+cdnetworks
+
+# ── Backbone / transit (pure IP transit, no residential cameras) ─────────────
+cogent communications
+hurricane electric
+zayo group
+level 3
+lumen technologies
+tata communications
+gtt communications
+ntt america
+pccw global
+telia carrier
+sprint
+verizon business
+at&t internet services
+at&t global
+at&t ip
+internap
+qwest
+tw telecom
+
+# ── Colocation / dedicated hosting ───────────────────────────────────────────
+rackspace
+softlayer
+quadranet
+colocation america
+colocrossing
+psychz networks
+fibernetics
+dedicated servers
+nuclearfallout
+secured servers
+krypt technologies
+netsolus
+sharktech
+tzulo
+
+# ── Internet research / scanners ─────────────────────────────────────────────
+censys
+shodan
+rapid7
+shadowserver
+binaryedge
+onyphe
+internet measurement
+
+# ── APNIC / ARIN / RIPE unallocated / special purpose ────────────────────────
+# (These appear in mmdb as the registry itself, meaning IPs are unassigned)
+apnic research
+arin cpe
+ripe ncc
+lacnic
+afrinic
