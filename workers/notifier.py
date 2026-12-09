@@ -110,11 +110,11 @@ def _build_message(entry: dict, geo: dict) -> str:
     port    = entry["port"]
     source  = entry["source"]
     url     = entry["stream_url"]
-    creds   = entry.get("creds")
-    server  = entry.get("server") or "—"
-    realm   = entry.get("realm") or "—"
-    sdp     = entry.get("sdp", False)
-    ts_raw  = entry.get("ts", "")
+    creds      = entry.get("creds")
+    server     = entry.get("server") or "—"
+    realm      = entry.get("realm") or "—"
+    media_type = entry.get("media_type", "")
+    ts_raw     = entry.get("ts", "")
 
     # full RTSP URL with embedded credentials
     if creds and creds.get("user") is not None:
@@ -158,7 +158,7 @@ def _build_message(entry: dict, geo: dict) -> str:
         cred_line = "🔓 Open — no authentication required"
 
     # confirm label
-    if sdp:
+    if "video" in media_type or "audio" in media_type:
         confirm = "SDP confirmed ✓"
     elif source == "passfuzz":
         confirm = "Auth cracked ✓"
@@ -184,6 +184,7 @@ def _build_message(entry: dict, geo: dict) -> str:
         "📋 <b>Camera Info</b>",
         f"├ Brand   : {brand}",
         f"├ Source  : {src_label}",
+        f"├ Media   : {media_type or '—'}",
         f"├ Confirm : {confirm}",
         f"├ Server  : {server}",
         f"├ Port    : {port}",
@@ -309,7 +310,7 @@ def _build_block_summary(
         f"🔍 open={block_open}  hits={block_hits}",
         "",
         "<b>Pipeline totals</b>",
-        f"  SCOUT     blocks={sc.get('blocks',0)}  probed={sc.get('probed',0):,}  hits={sc.get('hits',0)}",
+        f"  SCOUT     blocks={sc.get('blocks',0)}  probed={sc.get('total',0):,}  hits={sc.get('hits',0)}",
         f"  VALIDATE  total={va.get('total',0)}  200={va.get('200',0)}  401={va.get('401',0)}  down={va.get('down',0)}",
         f"  PATHFUZZ  total={pf.get('total',0)}  found={pf.get('found200',0)}  nopath={pf.get('nopath',0)}",
         f"  PASSFUZZ  total={pw.get('total',0)}  cracked={pw.get('cracked',0)}  nocreds={pw.get('nocreds',0)}",

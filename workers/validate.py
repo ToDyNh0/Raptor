@@ -39,6 +39,25 @@ _GENERIC_FALLBACKS = [
 
 W = "VALIDATE"
 
+_VIDEO_CODECS = ("H264", "H265", "H26", "MPEG4", "MP4V", "JPEG", "MJPEG", "HEVC", "AVC")
+
+
+def _parse_sdp(body: str) -> dict:
+    """Return structured SDP media info from a DESCRIBE response body."""
+    has_video = "m=video" in body and (
+        "a=rtpmap" in body or any(c in body for c in _VIDEO_CODECS)
+    )
+    has_audio = "m=audio" in body
+    has_meta  = "m=application" in body
+    parts     = (["video"] if has_video else []) + (["audio"] if has_audio else []) + (["meta"] if has_meta else [])
+    return {
+        "has_video":  has_video,
+        "has_audio":  has_audio,
+        "has_meta":   has_meta,
+        "media_type": "+".join(parts) if parts else ("sdp" if "v=0" in body else ""),
+        "valid":      has_video or has_audio,
+    }
+
 
 def _parse_reply(raw: bytes) -> tuple[str | None, dict, str]:
     text  = raw.decode("utf-8", errors="replace")
@@ -84,7 +103,7 @@ async def validate_host(ip: str, port: int, brand_hint: str = "—") -> dict:
     except (asyncio.TimeoutError, ConnectionRefusedError, OSError) as exc:
         code = "TIMEOUT" if isinstance(exc, asyncio.TimeoutError) else "REFUSED"
         log(W, "DOWN", f"{ip}:{port}  connect={code}")
-        return _result(ip, port, "down", None, None, None, None, False, brand_hint)
+        return _result(ip, port, "down", None, None, None, None, "", brand_hint)
 
     desc_code = None
     desc_hdr: dict = {}
@@ -121,14 +140,15 @@ async def validate_host(ip: str, port: int, brand_hint: str = "—") -> dict:
 
     except (asyncio.TimeoutError, ConnectionError, OSError):
         log(W, "DOWN", f"{ip}:{port}  connection lost")
-        return _result(ip, port, "down", None, None, None, None, False, brand_hint)
+        return _result(ip, port, "down", None, None, None, None, "", brand_hint)
     finally:
         w.close()
         try: await w.wait_closed()
         except Exception: pass
 
-    has_sdp = "v=0" in body or "m=video" in body or "m=audio" in body
-    realm   = _extract_realm(desc_hdr)
+    sdp_info   = _parse_sdp(body)
+    media_type = sdp_info["media_type"]
+    realm      = _extract_realm(desc_hdr)
     server  = desc_hdr.get("server")
 
     # 200, 401, 404 → route normally
@@ -138,11 +158,12 @@ async def validate_host(ip: str, port: int, brand_hint: str = "—") -> dict:
 
     log(W, status,
         f"{ip}:{port}  DESCRIBE={desc_code}  "
-        f"path={desc_path!r}{'  SDP' if has_sdp else ''}"
+        f"path={desc_path!r}"
+        f"{'  media=' + media_type if media_type else ''}"
         f"{'  realm=' + repr(realm) if realm else ''}")
 
     return _result(ip, port, status, desc_code, desc_path,
-                   realm, server, has_sdp, brand_hint)
+                   realm, server, media_type, brand_hint)
 
 
 def _extract_realm(hdrs: dict) -> str | None:
@@ -157,11 +178,11 @@ def _extract_realm(hdrs: dict) -> str | None:
 
 
 def _result(ip, port, status, desc_code, path,
-            realm, server, sdp, brand_hint) -> dict:
+            realm, server, media_type, brand_hint) -> dict:
     return {
         "ip": ip, "port": port, "status": status,
         "describe_code": desc_code,
-        "path": path, "realm": realm, "server": server, "sdp": sdp,
+        "path": path, "realm": realm, "server": server, "media_type": media_type,
         "brand_hint": brand_hint,
         "ts": datetime.now(timezone.utc).isoformat(),
     }

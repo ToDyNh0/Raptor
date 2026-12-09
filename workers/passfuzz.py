@@ -88,8 +88,24 @@ def _build_auth(scheme: str, params: dict, user: str, password: str,
     return "Digest " + ", ".join(parts)
 
 
-def _has_sdp(body: str) -> bool:
-    return "v=0" in body or "m=video" in body or "m=audio" in body
+_VIDEO_CODECS = ("H264", "H265", "H26", "MPEG4", "MP4V", "JPEG", "MJPEG", "HEVC", "AVC")
+
+
+def _parse_sdp(body: str) -> dict:
+    """Return structured SDP media info from a DESCRIBE response body."""
+    has_video = "m=video" in body and (
+        "a=rtpmap" in body or any(c in body for c in _VIDEO_CODECS)
+    )
+    has_audio = "m=audio" in body
+    has_meta  = "m=application" in body
+    parts     = (["video"] if has_video else []) + (["audio"] if has_audio else []) + (["meta"] if has_meta else [])
+    return {
+        "has_video":  has_video,
+        "has_audio":  has_audio,
+        "has_meta":   has_meta,
+        "media_type": "+".join(parts) if parts else ("sdp" if "v=0" in body else ""),
+        "valid":      has_video or has_audio,
+    }
 
 
 # ── persistent RTSP connection ────────────────────────────────────────────────
@@ -347,8 +363,10 @@ async def fuzz_creds(ip: str, port: int,
                 continue
 
             # ── confirmed hit ─────────────────────────────────────────────────
-            confirm  = "SDP" if _has_sdp(b2) else ("200" if c2 == "200" else "auth-ok")
-            paths_ok = [auth_path] if c2 == "200" else []
+            sdp2       = _parse_sdp(b2)
+            confirm    = "SDP" if sdp2["valid"] else ("200" if c2 == "200" else "auth-ok")
+            media_type = sdp2["media_type"]
+            paths_ok   = [auth_path] if c2 == "200" else []
 
             # auth-ok: probe brand-ordered paths to find the actual stream
             if confirm == "auth-ok":
@@ -361,17 +379,18 @@ async def fuzz_creds(ip: str, port: int,
                     sp_uri = f"rtsp://{ip}:{port}{sp}"
                     hdr_sp = _build_auth(scheme, params, user, pwd, "DESCRIBE", sp_uri)
                     sc, _, sb = await conn.request("DESCRIBE", sp_uri, hdr_sp)
-                    if sc == "200" and _has_sdp(sb):
-                        confirm  = "SDP"
-                        paths_ok = [sp]
-                        break
-                    elif sc == "200":
-                        paths_ok = [sp]
+                    if sc == "200":
+                        sdp_sp     = _parse_sdp(sb)
+                        paths_ok   = [sp]
+                        if sdp_sp["valid"]:
+                            confirm    = "SDP"
+                            media_type = sdp_sp["media_type"]
                         break
 
             working.append({
                 "user": user, "password": pwd,
                 "confirm": confirm, "paths_200": paths_ok,
+                "media_type": media_type,
                 "cred_position": idx,
             })
             log(W, "HIT",

@@ -100,6 +100,25 @@ PATHS = [p for p in PATHS if p not in _s and not _s.add(p)]
 
 W = "PATHFUZZ"
 
+_VIDEO_CODECS = ("H264", "H265", "H26", "MPEG4", "MP4V", "JPEG", "MJPEG", "HEVC", "AVC")
+
+
+def _parse_sdp(body: str) -> dict:
+    """Return structured SDP media info from a DESCRIBE response body."""
+    has_video = "m=video" in body and (
+        "a=rtpmap" in body or any(c in body for c in _VIDEO_CODECS)
+    )
+    has_audio = "m=audio" in body
+    has_meta  = "m=application" in body
+    parts     = (["video"] if has_video else []) + (["audio"] if has_audio else []) + (["meta"] if has_meta else [])
+    return {
+        "has_video":  has_video,
+        "has_audio":  has_audio,
+        "has_meta":   has_meta,
+        "media_type": "+".join(parts) if parts else ("sdp" if "v=0" in body else ""),
+        "valid":      has_video or has_audio,
+    }
+
 
 def _parse_code_body(raw: bytes) -> tuple[str | None, str]:
     text  = raw.decode("utf-8", errors="replace")
@@ -130,8 +149,9 @@ async def fuzz_paths(ip: str, port: int, brand_hint: str = "—") -> dict:
     ordered = paths_for_brand(brand_hint, PATHS)
     log(W, "INFO", f"{ip}:{port}  brand={brand_hint}  trying {len(ordered)} paths")
 
-    paths_200: list[str] = []
-    paths_401: list[str] = []
+    paths_200:       list[str] = []
+    paths_401:       list[str] = []
+    found_media_type: str      = ""
 
     try:
         r, w = await asyncio.wait_for(
@@ -139,7 +159,7 @@ async def fuzz_paths(ip: str, port: int, brand_hint: str = "—") -> dict:
         )
     except (asyncio.TimeoutError, ConnectionRefusedError, OSError):
         log(W, "DEAD", f"{ip}:{port}  connect failed")
-        return _result(ip, port, "dead", paths_200, paths_401)
+        return _result(ip, port, "dead", paths_200, paths_401, found_media_type)
 
     try:
         for cseq, path in enumerate(ordered, start=1):
@@ -159,11 +179,12 @@ async def fuzz_paths(ip: str, port: int, brand_hint: str = "—") -> dict:
 
             if code == "200":
                 paths_200.append(path)
-                has_sdp = "v=0" in body or "m=video" in body
+                sdp_info = _parse_sdp(body)
                 log(W, "200",
                     f"{ip}:{port}  PATH={path!r}"
-                    f"{'  [SDP]' if has_sdp else '  [no-SDP]'}")
-                if has_sdp:
+                    f"{'  [' + sdp_info['media_type'] + ']' if sdp_info['media_type'] else '  [no-SDP]'}")
+                if sdp_info["valid"]:
+                    found_media_type = sdp_info["media_type"]
                     break
             elif code == "401":
                 paths_401.append(path)
@@ -186,12 +207,13 @@ async def fuzz_paths(ip: str, port: int, brand_hint: str = "—") -> dict:
         status = "no_path"
         log(W, "DONE", f"{ip}:{port}  ○ no valid path found")
 
-    return _result(ip, port, status, paths_200, paths_401)
+    return _result(ip, port, status, paths_200, paths_401, found_media_type)
 
 
-def _result(ip, port, status, paths_200, paths_401) -> dict:
+def _result(ip, port, status, paths_200, paths_401, media_type="") -> dict:
     return {
         "ip": ip, "port": port, "status": status,
         "paths_200": paths_200, "paths_401": paths_401,
+        "media_type": media_type,
         "ts": datetime.now(timezone.utc).isoformat(),
     }

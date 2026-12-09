@@ -806,7 +806,7 @@ class Operator:
                 user  =(entry.get("creds") or {}).get("user", ""),
                 pwd   =(entry.get("creds") or {}).get("password", ""),
             )
-            if _FFMPEG:
+            if _FFMPEG and "video" in entry.get("media_type", "video"):
                 frame = await _capture_frame(
                     entry["stream_url"], entry.get("creds"), FRAMES_DIR, brand=brand)
                 if frame:
@@ -956,13 +956,18 @@ def _conquered_entry(result: dict, source: str) -> dict:
         c     = result["working_creds"][0]
         creds = {"user": c["user"], "password": c["password"]}
 
+    if source == "passfuzz" and result.get("working_creds"):
+        media_type = result["working_creds"][0].get("media_type", "")
+    else:
+        media_type = result.get("media_type", "")
+
     return {
         "ip":         ip,
         "port":       port,
         "source":     source,
         "stream_url": url,
         "creds":      creds,
-        "sdp":        result.get("sdp", False),
+        "media_type": media_type,
         "server":     result.get("server"),
         "realm":      result.get("realm"),
         "ts":         datetime.now(timezone.utc).isoformat(),
