@@ -159,11 +159,18 @@ def _build_message(entry: dict, geo: dict) -> str:
 
     # confirm label
     if "video" in media_type or "audio" in media_type:
-        confirm = "SDP confirmed ✓"
+        if source == "passfuzz":
+            confirm = "Auth cracked + SDP ✓"
+        elif source == "pathfuzz":
+            confirm = "Path found + SDP ✓"
+        else:
+            confirm = "SDP confirmed ✓"
     elif source == "passfuzz":
-        confirm = "Auth cracked ✓"
+        confirm = "Auth cracked (no SDP)"
+    elif source == "pathfuzz":
+        confirm = "Path found (no SDP)"
     else:
-        confirm = "Stream OK"
+        confirm = "Open — no SDP detected"
 
     # timestamp
     try:

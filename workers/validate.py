@@ -138,6 +138,30 @@ async def validate_host(ip: str, port: int, brand_hint: str = "—") -> dict:
                     log(W, "DEBUG", f"{ip}:{port}  found on {path!r}")
                     break
 
+        # On 200 with empty SDP (open stream but no media on root path),
+        # probe brand fallbacks to find the actual stream sub-path.
+        # This normalizes open streams with the same SDP quality as pathfuzz.
+        elif desc_code == "200" and not _parse_sdp(body)["valid"]:
+            log(W, "DEBUG", f"{ip}:{port}  / → 200 but no media, probing fallbacks")
+            fallbacks = paths_for_brand(brand_hint, _GENERIC_FALLBACKS)
+            for path in fallbacks:
+                w.write((f"DESCRIBE rtsp://{ip}:{port}{path} RTSP/1.0\r\n"
+                         f"CSeq: {cseq}\r\nUser-Agent: RaptorValidate/2.0\r\n"
+                         f"Accept: application/sdp\r\n\r\n").encode())
+                await asyncio.wait_for(w.drain(), 1.0)
+                raw = await asyncio.wait_for(r.read(8192), READ_TIMEOUT)
+                dc, dh, sb = _parse_reply(raw)
+                cseq += 1
+                if dc == "200" and _parse_sdp(sb)["valid"]:
+                    desc_code, desc_hdr, body, desc_path = dc, dh, sb, path
+                    log(W, "DEBUG", f"{ip}:{port}  media found on {path!r}")
+                    break
+                if dc == "401":
+                    # Path needs auth — hand off to passfuzz
+                    desc_code, desc_hdr, body, desc_path = dc, dh, sb, path
+                    log(W, "DEBUG", f"{ip}:{port}  {path!r} needs auth")
+                    break
+
     except (asyncio.TimeoutError, ConnectionError, OSError):
         log(W, "DOWN", f"{ip}:{port}  connection lost")
         return _result(ip, port, "down", None, None, None, None, "", brand_hint)
