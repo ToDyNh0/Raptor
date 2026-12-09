@@ -93,9 +93,10 @@ class _Config:
 
     # ── Frame capture (ffmpeg) ────────────────────────────────────────────────
     FRAME_MAX_PARALLEL:      int   = field(default_factory=lambda: _env("FRAME_MAX_PARALLEL",       4))
-    FRAME_FFMPEG_TIMEOUT_US: int   = field(default_factory=lambda: _env("FRAME_FFMPEG_TIMEOUT_US",  8000000))  # µs
-    FRAME_FFMPEG_PROBESIZE:  int   = field(default_factory=lambda: _env("FRAME_FFMPEG_PROBESIZE",   32))
-    FRAME_FFMPEG_SUBPROCESS_TIMEOUT: int = field(default_factory=lambda: _env("FRAME_FFMPEG_SUBPROCESS_TIMEOUT", 15))
+    FRAME_FFMPEG_TIMEOUT_US: int   = field(default_factory=lambda: _env("FRAME_FFMPEG_TIMEOUT_US",  12000000)) # socket timeout µs
+    FRAME_FFMPEG_ANALYZE_US: int   = field(default_factory=lambda: _env("FRAME_FFMPEG_ANALYZE_US",  15000000)) # analyzeduration µs
+    FRAME_FFMPEG_PROBESIZE:  int   = field(default_factory=lambda: _env("FRAME_FFMPEG_PROBESIZE",   1024))     # KB (1 MB)
+    FRAME_FFMPEG_SUBPROCESS_TIMEOUT: int = field(default_factory=lambda: _env("FRAME_FFMPEG_SUBPROCESS_TIMEOUT", 25))
     FRAME_SCALE:             str   = field(default_factory=lambda: _env("FRAME_SCALE",             "640:-1"))
 
     # ── Auto-tune ─────────────────────────────────────────────────────────────

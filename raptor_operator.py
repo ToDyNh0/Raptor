@@ -163,9 +163,9 @@ def _build_capture_url(url: str, creds: dict | None) -> str:
 def _run_ffmpeg(ffmpeg: str, url: str, out: Path) -> tuple[str | None, str]:
     cmd = [
         ffmpeg, "-y",
-        "-rtsp_transport", "tcp",
-        "-timeout",         str(cfg.FRAME_FFMPEG_TIMEOUT_US),
-        "-analyzeduration", "5000000",
+        "-rtsp_transport",  "tcp",
+        "-stimeout",        str(cfg.FRAME_FFMPEG_TIMEOUT_US),   # socket timeout µs
+        "-analyzeduration", str(cfg.FRAME_FFMPEG_ANALYZE_US),   # wait for IDR
         "-probesize",       str(cfg.FRAME_FFMPEG_PROBESIZE * 1024),
         "-i",               url,
         "-frames:v", "1",
